@@ -12,6 +12,8 @@ It runs with your own endpoint and API key. Nothing is sent anywhere else.
 
 ![The inferdrift dashboard: two watched endpoints, one of which got worse](docs/dashboard.png)
 
+**[Watch the 46-second overview](docs/inferdrift-launch.mp4)**
+
 ## Does it catch real quantization?
 
 One model served at three precisions on Ollama, each checked against a

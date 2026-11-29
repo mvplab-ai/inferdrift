@@ -5,3 +5,4 @@ __pycache__/
 .inferdrift/
 dist/
 .gstack/
+videos/

@@ -1,0 +1,21 @@
+inferdrift check: qwen3:0.6b-fp16 at http://localhost:11434/v1
+
+Pass rates against the baseline
+  metric                        now  baseline  trials  verdict
+  tools.trigger               94.0%     94.0%      50  ok
+  tools.valid_json           100.0%    100.0%      37  ok
+  tools.schema                97.3%     97.3%      37  ok
+  tools.args                  83.3%     83.3%      36  ok
+  logprob.top_token          100.0%    100.0%      32  ok
+  logprob.shift              100.0%    100.0%      32  ok
+  fingerprint.text           100.0%    100.0%      32  ok
+  fingerprint.logprob        100.0%    100.0%      32  ok
+  capability.math             45.0%     45.0%      60  ok
+  capability.extract         100.0%    100.0%      30  ok
+
+Notes
+  capability: code tasks skipped (pass --exec-code to run model-written code locally)
+
+204 requests, 3 round(s), 201s
+Result: PASS
+exit 0

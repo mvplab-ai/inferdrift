@@ -1,0 +1,21 @@
+inferdrift baseline: qwen3:0.6b-fp16 at http://localhost:11434/v1
+
+Pass rates
+  metric                       rate  trials
+  tools.trigger               94.0%     250
+  tools.valid_json           100.0%     185
+  tools.schema                97.3%     185
+  tools.args                  83.3%     180
+  logprob.top_token          100.0%      80
+  logprob.shift              100.0%      80
+  fingerprint.text           100.0%     160
+  fingerprint.logprob        100.0%     160
+  capability.math             45.0%     100
+  capability.extract         100.0%      50
+
+Notes
+  capability: code tasks skipped (pass --exec-code to run model-written code locally)
+
+640 requests, 5 round(s), 230s
+Baseline written to fp16-baseline.json
+exit 0

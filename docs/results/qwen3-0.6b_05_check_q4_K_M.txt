@@ -1,0 +1,34 @@
+inferdrift check: qwen3:0.6b-q4_K_M at http://localhost:11434/v1
+
+Pass rates against the baseline
+  metric                        now  baseline  trials  verdict
+  tools.trigger               98.0%     94.0%     200  ok
+  tools.valid_json           100.0%    100.0%     148  ok
+  tools.schema                91.9%     97.3%     148  ok
+  tools.args                  77.8%     83.3%     144  ok
+  logprob.top_token           81.2%    100.0%      80  unsure
+  logprob.shift                0.0%    100.0%      80  DEGRADED
+      p00: mean |logprob shift| 0.360 > tolerance 0.020
+      p01: mean |logprob shift| 0.331 > tolerance 0.020
+      p02: mean |logprob shift| 1.274 > tolerance 0.020
+  fingerprint.text            15.6%    100.0%      96  DEGRADED
+      f00: baseline 'The lighthouse keeper opened the door and began to prepare for the ni now 'The lighthouse keeper opened the door and began to prepare for the ni
+      f02: baseline 'In the middle of the exam, the lights flickered, the clock struck twe now 'In the middle of the exam, the lights flickered and the room buzzed w
+      f03: baseline "Her grandmother's recipe called for **100% organic ingredients**, **f now "Her grandmother's recipe called for a variety of ingredients, includi
+  fingerprint.logprob         40.0%    100.0%      15  DEGRADED
+      f01: mean |logprob shift| 0.143 > tolerance 0.050
+      f20: mean |logprob shift| 0.087 > tolerance 0.050
+      f22: mean |logprob shift| 0.086 > tolerance 0.050
+  capability.math             30.0%     45.0%      60  DEGRADED
+      m00: expected 48389 got 48109
+      m01: expected 43905 got 77
+      m02: expected 15 got 309
+  capability.extract         100.0%    100.0%      30  ok
+
+Notes
+  capability: code tasks skipped (pass --exec-code to run model-written code locally)
+  fingerprint: response 'model' field changed: baseline ['qwen3:0.6b-fp16'], now 'qwen3:0.6b-q4_K_M'
+
+466 requests, 5 round(s), 167s
+Result: FAIL
+exit 1

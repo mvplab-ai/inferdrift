@@ -62,3 +62,13 @@ def test_probes_that_never_passed_do_not_delay_a_verdict():
     report = asyncio.run(go())
     assert report.status == "pass" and report.rounds <= 3
     assert abs(report.metrics[0].rate - 0.45) < 1e-9 and abs(report.metrics[0].expected_rate - 0.45) < 1e-9
+
+
+def test_documented_results_match_the_recorded_output():
+    import pathlib
+    import subprocess
+    import sys
+
+    script = pathlib.Path(__file__).parent.parent / "docs" / "results" / "verify.py"
+    done = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout

@@ -1,0 +1,28 @@
+inferdrift check: qwen3:0.6b-q8_0 at http://localhost:11434/v1
+
+Pass rates against the baseline
+  metric                        now  baseline  trials  verdict
+  tools.trigger               94.0%     94.0%      50  ok
+  tools.valid_json           100.0%    100.0%      37  ok
+  tools.schema                97.3%     97.3%      37  ok
+  tools.args                  83.3%     83.3%      36  ok
+  logprob.top_token           93.8%    100.0%      64  ok
+  logprob.shift                0.0%    100.0%      64  DEGRADED
+      p00: mean |logprob shift| 0.052 > tolerance 0.020
+      p01: mean |logprob shift| 0.113 > tolerance 0.020
+      p02: mean |logprob shift| 0.057 > tolerance 0.020
+  fingerprint.text            76.6%    100.0%      64  DEGRADED
+      f03: baseline "Her grandmother's recipe called for **100% organic ingredients**, **f now "Her grandmother's recipe called for a variety of ingredients, includi
+      f07: baseline 'Sure! Here are six prime numbers greater than 50:\n\n1. **53**  \n2.  now 'Sure! Here are six prime numbers greater than 50:\n\n1. **59**  \n2.
+      f08: baseline 'A fox with a ledger-like paw prints walks through the forest, tracing now 'A fox with a ledger-like paw leads the way through the forest.'
+  fingerprint.logprob        100.0%    100.0%      49  ok
+  capability.math             45.0%     45.0%     100  unsure
+  capability.extract         100.0%    100.0%      50  ok
+
+Notes
+  capability: code tasks skipped (pass --exec-code to run model-written code locally)
+  fingerprint: response 'model' field changed: baseline ['qwen3:0.6b-fp16'], now 'qwen3:0.6b-q8_0'
+
+328 requests, 5 round(s), 159s
+Result: FAIL
+exit 1

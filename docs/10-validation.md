@@ -5,7 +5,7 @@ records the tests that were not done.
 
 ## 10.1 Automatic tests
 
-The repository contains 18 automatic tests. They use the simulated endpoint.
+The repository contains 19 automatic tests. They use the simulated endpoint.
 They pass on Python 3.10 and Python 3.12.
 
 | Test subject | Result |
@@ -21,6 +21,7 @@ They pass on Python 3.10 and Python 3.12.
 | Reference mode finds a degraded target | Passed |
 | The API key is not in any file that inferdrift writes | Passed |
 | A monitor sends one `degraded` alert and one `recovered` alert | Passed |
+| The numbers in the documents agree with the recorded output | Passed |
 
 The simulated faults are not real quantization. They show that the code
 operates. Section 10.2 gives the results with real models.
@@ -77,10 +78,27 @@ Bold type shows a verdict of `degraded`.
   pass rate also decreased, from 45% to 30%.
 - In each quantized model, `logprob.shift` failed for all 16 prompts.
 
-**Note about versions.** The 8-bit check and the 4-bit check were done before
-the change of section 4.6. With the earlier version, `capability.math` for
-the 8-bit model had the verdict `inconclusive`. The pass rates in the table
-do not depend on that change.
+**Note about versions.** The first check of the 16-bit model gave
+`INCONCLUSIVE`, not `PASS`. All pass rates were equal to the baseline, but the
+test could not make a decision for `capability.math` in 5 rounds (264
+requests). The cause was the probes that the model did not pass at the
+baseline. The change of section 4.6 corrected this. The 16-bit column of the
+table shows the check after the change (204 requests, 3 rounds).
+
+The 8-bit check and the 4-bit check were done before the change. With the
+earlier version, `capability.math` for the 8-bit model had the verdict
+`inconclusive`. The pass rates in the table do not depend on the change.
+
+**Recorded output.** The directory [`results`](results/README.md) contains the
+output of each command of this section, and the output of the first 16-bit
+check. The program `docs/results/verify.py` compares each number in the table
+with that output. On 2026-11-29 the comparison examined 59 numbers. All
+numbers agreed.
+
+**Repeat of the test.** On 2026-11-29 the check of the 16-bit model and the
+check of the 4-bit model were done again with the methods `logprob`,
+`fingerprint` and `capability`. The results were the same: `PASS` for the
+16-bit model, and `FAIL` for the 4-bit model with the same pass rates.
 
 ## 10.3 Other tests with real models
 

@@ -1,0 +1,27 @@
+infercheck check: qwen3:8b at http://localhost:11434/v1
+
+Checks that need no baseline
+  params.temperature_applied         pass   1/5 distinct outputs at temperature 0, 5/5 at 1.5
+  params.top_p_applied               pass   1/5 distinct outputs at temperature 1.5 with top_p 0.01, 5/5 without
+  params.max_tokens_applied          pass   asked for 16 tokens, got 16 tokens / 13 words, finish_reason=length
+  params.stop_applied                pass   output with stop at 8: '1,2,3,4,5,6,7,'
+
+Pass rates against the baseline
+  metric                        now  baseline  trials  verdict
+  tools.trigger              100.0%    100.0%      50  ok
+  tools.valid_json           100.0%    100.0%      40  ok
+  tools.schema               100.0%    100.0%      40  ok
+  tools.args                 100.0%    100.0%      39  ok
+  logprob.top_token          100.0%    100.0%      32  ok
+  logprob.shift              100.0%    100.0%      32  ok
+  fingerprint.text           100.0%    100.0%      32  ok
+  fingerprint.logprob        100.0%    100.0%      32  ok
+  capability.math            100.0%    100.0%      60  ok
+  capability.extract         100.0%    100.0%      30  ok
+
+Notes
+  capability: code tasks skipped (pass --exec-code to run model-written code locally)
+
+221 requests, 3 round(s), 354s
+Result: PASS
+exit 0

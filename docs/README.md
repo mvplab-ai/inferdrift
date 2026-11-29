@@ -20,6 +20,7 @@ examine this text.
 | [9. Operation](09-operation.md) | Deployment, security, data on disk, and fault isolation |
 | [10. Validation](10-validation.md) | The tests that were done and their results |
 | [11. How to add a method](11-add-a-method.md) | The procedure to write a new method |
+| [Recorded output](results/README.md) | The output of the validation commands, and a program that compares it with the documents |
 
 ## Glossary
 

@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>inferdrift</title>
+<style>
+:root {
+  --fog: #e6ecf0; --sheet: #f9fbfc; --ink: #1c2836; --soft: #5b6b7c; --line: #c9d3db; --track: #dbe3e9;
+  --act: #3d3aa8; --act-ink: #fff; --ok: #24734f; --bad: #b0281f; --warn: #8f5b00; --learn: #2f6f9f; --off: #7b8794;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fog: #141b23; --sheet: #1c252f; --ink: #e4ebf1; --soft: #97a6b5; --line: #33404d; --track: #2a3541;
+    --act: #8f8cf2; --act-ink: #10131a; --ok: #5cc596; --bad: #f0796f; --warn: #e0ad4a; --learn: #6fb3e0; --off: #7f8b97; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fog); color: var(--ink); font: 15px/1.5 "Avenir Next", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+.top { display: flex; align-items: center; gap: 1.5rem; padding: .8rem 1.5rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: 1.2rem; font-weight: 650; letter-spacing: -0.01em; }
+nav { display: flex; gap: .25rem; flex: 1; }
+nav button { background: none; border: 0; padding: .4rem .8rem; border-radius: 4px; color: var(--soft); font: inherit; cursor: pointer; }
+nav button[aria-current="page"] { background: var(--sheet); color: var(--ink); font-weight: 600; }
+main { padding: 1.5rem; max-width: 1280px; margin: 0 auto; }
+.split { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 1.5rem; align-items: start; }
+@media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+h2 { font-size: 1.05rem; font-weight: 650; margin: 0; }
+h3 { font-size: .95rem; font-weight: 650; margin: 1.6rem 0 .5rem; }
+.row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.row > .grow { flex: 1; min-width: 0; }
+.sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 1.5rem; }
+.soft { color: var(--soft); } .small { font-size: .87rem; }
+p { margin: .4rem 0; }
+button { font: inherit; cursor: pointer; border-radius: 4px; }
+.btn { padding: .45rem .9rem; background: var(--sheet); color: var(--ink); border: 1px solid var(--line); }
+.btn.primary { background: var(--act); color: var(--act-ink); border-color: var(--act); font-weight: 600; }
+.btn.danger { color: var(--bad); }
+.btn:disabled { opacity: .55; cursor: default; }
+label { display: block; margin: .8rem 0 .2rem; font-size: .9rem; }
+label .soft { font-weight: 400; }
+input, select { width: 100%; padding: .5rem .6rem; font: inherit; color: var(--ink); background: var(--sheet); border: 1px solid var(--line); border-radius: 4px; }
+input[type=checkbox] { width: auto; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.tick { display: grid; grid-template-columns: auto 1fr; gap: 0 .55rem; margin: .6rem 0; font-size: .93rem; }
+.tick small { grid-column: 2; color: var(--soft); line-height: 1.35; }
+details.more { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .75rem; }
+summary { cursor: pointer; color: var(--soft); }
+.error { color: var(--bad); }
+dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--fog); color: var(--ink); padding: 1.5rem; width: min(540px, 94vw); max-height: 92vh; }
+dialog::backdrop { background: rgb(10 16 24 / .5); }
+.s-ok { color: var(--ok); } .s-bad { color: var(--bad); } .s-warn { color: var(--warn); } .s-learn { color: var(--learn); } .s-off { color: var(--off); }
+.dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; background: currentColor; margin-right: .4rem; }
+/* figures: a number and what it counts */
+.figures { display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; margin: 0; }
+.figures div { min-width: 7rem; }
+.figures dt { color: var(--soft); font-size: .87rem; order: 2; }
+.figures dd { margin: 0; font-size: 1.45rem; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; }
+.figures div { display: flex; flex-direction: column; }
+#overview { margin-bottom: 1.5rem; padding: 1rem 1.5rem; }
+/* fleet timeline: one lane per endpoint on a shared clock */
+.lanes { display: grid; grid-template-columns: minmax(6rem, 12rem) 1fr; gap: .3rem .9rem; align-items: center; margin-top: 1rem; }
+.lanes .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.lane { position: relative; height: 14px; background: var(--track); border-radius: 2px; overflow: hidden; }
+.lane i { position: absolute; top: 0; bottom: 0; }
+.lane .pass { background: var(--ok); } .lane .fail { background: var(--bad); } .lane .inconclusive, .lane .error { background: var(--warn); }
+.axis { display: flex; justify-content: space-between; color: var(--soft); font-size: .8rem; grid-column: 2; }
+/* monitor list */
+.monitors { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .6rem; }
+.monitors > li > button { display: block; width: 100%; text-align: left; padding: .9rem 1rem; background: var(--sheet); color: inherit; border: 1px solid var(--line); border-left: 4px solid currentColor; }
+.monitors > li > button[aria-current="true"] { box-shadow: 0 0 0 2px var(--act); }
+.monitors strong { color: var(--ink); }
+.monitors .where { color: var(--soft); font-size: .87rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* history strip: one bar per check, newest on the right */
+.strip { display: flex; gap: 2px; height: 26px; margin: .55rem 0 .3rem; align-items: stretch; }
+.strip i, .strip button { flex: 1; max-width: 9px; min-width: 2px; border: 0; padding: 0; border-radius: 1px; background: var(--track); }
+.strip .pass { background: var(--ok); } .strip .fail { background: var(--bad); } .strip .inconclusive, .strip .error { background: var(--warn); }
+.strip button[aria-current="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.strip.big { height: 40px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; color: var(--soft); font-size: .87rem; padding: 0 .75rem .35rem 0; }
+td { padding: .45rem .75rem .45rem 0; border-top: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.detail { color: var(--soft); overflow-wrap: anywhere; }
+.gauge { position: relative; height: 8px; min-width: 120px; margin-top: .4rem; background: var(--track); border-radius: 2px; }
+.gauge i { position: absolute; inset: 0 auto 0 0; background: currentColor; border-radius: 2px; }
+.gauge b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+svg.spark { width: 120px; height: 26px; display: block; }
+td details li { color: var(--soft); font-size: .87rem; overflow-wrap: anywhere; }
+.incidents { list-style: none; margin: 0; padding: 0; }
+.incidents li { border-top: 1px solid var(--line); padding: .5rem 0; }
+.incidents button { background: none; border: 0; padding: 0; color: var(--act); text-decoration: underline; }
+.steps { padding-left: 1.2rem; max-width: 46rem; } .steps li { margin: .4rem 0; }
+ul.jobs { list-style: none; margin: .5rem 0 0; padding: 0; }
+ul.jobs button { display: grid; grid-template-columns: 1fr auto; width: 100%; text-align: left; padding: .45rem .6rem; background: none; border: 0; border-left: 3px solid transparent; color: inherit; }
+ul.jobs button:hover, ul.jobs button[aria-current="true"] { background: var(--sheet); border-left-color: var(--act); }
+ul.jobs small { grid-column: 1 / -1; color: var(--soft); }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>inferdrift</h1>
+  <nav>
+    <button data-view="monitors" aria-current="page">Monitors</button>
+    <button data-view="oneoff">One-off check</button>
+  </nav>
+  <input id="token" type="password" placeholder="Server token, if one is set" style="max-width: 15rem" aria-label="Server token">
+</div>
+
+<main>
+  <div id="view-monitors">
+    <div class="sheet" id="welcome" hidden>
+      <h2>Nothing is being watched yet</h2>
+      <p class="soft">inferdrift tells you when the model behind an endpoint changes, even if the endpoint still answers.</p>
+      <ol class="steps">
+        <li>You give it an endpoint URL and a model name.</li>
+        <li>It sends test prompts to learn how the model behaves today. That is the baseline.</li>
+        <li>It repeats the tests on a schedule and tells you when the answers stop matching the baseline.</li>
+      </ol>
+      <p style="margin-top: 1rem"><button class="btn primary" data-open="add">Watch an endpoint</button></p>
+    </div>
+    <div id="board" hidden>
+      <div class="sheet" id="overview"></div>
+      <div class="split">
+        <div>
+          <div class="row"><h2 class="grow">Watched endpoints</h2><button class="btn primary" data-open="add">Watch an endpoint</button></div>
+          <ul class="monitors" id="monitorList"></ul>
+        </div>
+        <div class="sheet" id="monitorDetail"></div>
+      </div>
+    </div>
+    <p class="error" id="boardError" role="alert"></p>
+  </div>
+
+  <div id="view-oneoff" hidden>
+    <div class="split">
+      <div>
+        <h2>Check an endpoint once</h2>
+        <p class="soft small">For a quick look, or to compare two endpoints. To keep watching one, use Monitors.</p>
+        <form id="oneForm">
+          <label for="o_mode">What do you want to know?</label>
+          <select id="o_mode">
+            <option value="runs">Does this endpoint work properly?</option>
+            <option value="compare">Does it match a second endpoint I trust?</option>
+            <option value="checks">Has it changed since a saved baseline?</option>
+            <option value="baselines">Save a baseline to compare with later</option>
+          </select>
+          <div data-for="checks"><label for="o_baseline">Saved baseline</label><select id="o_baseline"></select>
+            <p class="soft small">Leave the endpoint blank to check the one the baseline came from.</p></div>
+          <div data-endpoint="o"></div>
+          <div data-for="compare">
+            <label for="o_ref_url">Trusted endpoint URL</label><input id="o_ref_url" placeholder="Serves the model the first one should be serving">
+            <div class="pair">
+              <div><label for="o_ref_model">Its model name <span class="soft">(if different)</span></label><input id="o_ref_model"></div>
+              <div><label for="o_ref_key">Its API key <span class="soft">(if different)</span></label><input id="o_ref_key" type="password" autocomplete="off"></div>
+            </div>
+          </div>
+          <div data-for="baselines"><label for="o_name">Name for this baseline</label><input id="o_name" placeholder="prod-llama"></div>
+          <details class="more"><summary>More options</summary>
+            <div data-for="baselines compare"><label for="o_runs">How thoroughly to learn the reference</label>
+              <select id="o_runs"><option value="5">Quick: 5 passes</option><option value="20">Thorough: 20 passes</option></select></div>
+            <div data-methods="o"></div>
+          </details>
+          <p style="margin-top: 1rem"><button class="btn primary" id="o_go">Run the check</button></p>
+          <p class="error" id="o_error" role="alert"></p>
+        </form>
+        <h3>Recent</h3>
+        <ul class="jobs" id="jobs"></ul>
+      </div>
+      <div class="sheet" id="oneReport"><p class="soft">Results appear here.</p></div>
+    </div>
+  </div>
+</main>
+
+<dialog id="add">
+  <form id="addForm">
+    <h2>Watch an endpoint</h2>
+    <div data-endpoint="a"></div>
+    <label for="a_name">Name <span class="soft">(optional)</span></label><input id="a_name" placeholder="Defaults to the model name">
+    <div class="pair">
+      <div><label for="a_every">Check it</label>
+        <select id="a_every"><option value="15">Every 15 minutes</option><option value="60" selected>Every hour</option><option value="360">Every 6 hours</option><option value="1440">Once a day</option></select></div>
+      <div><label for="a_runs">Learn the baseline</label>
+        <select id="a_runs"><option value="5">Quickly: 5 passes</option><option value="20" selected>Thoroughly: 20 passes</option></select></div>
+    </div>
+    <label for="a_hook">Alert webhook <span class="soft">(optional)</span></label>
+    <input id="a_hook" placeholder="https://hooks.slack.com/services/...">
+    <p class="soft small">Called once when the endpoint gets worse and once when it recovers. Slack incoming webhooks work as they are.</p>
+    <details class="more"><summary>Choose which tests to run</summary><div data-methods="a"></div></details>
+    <p class="error" id="a_error" role="alert"></p>
+    <p class="row" style="margin-top: 1.2rem"><button class="btn primary" id="a_go">Start watching</button><button class="btn" type="button" data-close>Cancel</button></p>
+  </form>
+</dialog>
+
+<template id="endpointFields">
+  <label>Endpoint URL<input data-f="url" placeholder="http://localhost:8000/v1"></label>
+  <div class="pair">
+    <label>Model name<input data-f="model" placeholder="As the endpoint expects it"></label>
+    <label>API key <span class="soft">(if needed)</span><input data-f="key" type="password" autocomplete="off"></label>
+  </div>
+  <p class="soft small">The key is used to call the endpoint and is never written to disk.</p>
+  <label class="tick"><input type="checkbox" data-f="noreason"><span>This is a reasoning model</span>
+    <small>Turns reasoning off for the tests, so replies are not cut short. Sends reasoning_effort: none.</small></label>
+  <details><summary class="small">Send other request fields</summary>
+    <label>Extra fields as JSON<input data-f="extra" placeholder='{"chat_template_kwargs": {"enable_thinking": false}}'></label></details>
+</template>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (x) => (x == null || Number.isNaN(x) ? "–" : (x * 100).toFixed(x > 0.999 || x < 0.001 ? 0 : 1) + "%");
+const NAMES = {
+  "tools.trigger": "Calls a tool when it should", "tools.valid_json": "Tool arguments are valid JSON", "tools.schema": "Tool arguments match the schema",
+  "tools.args": "Tool arguments have the right values", "logprob.top_token": "Most likely first word", "logprob.shift": "Word probabilities",
+  "fingerprint.text": "Same answer to the same prompt", "fingerprint.logprob": "Word probabilities across an answer",
+  "long_output.lines": "Long answers stay correct", "capability.math": "Arithmetic", "capability.extract": "Pulling facts into JSON", "capability.code": "Code that passes tests",
+  "params.temperature_applied": "Temperature setting is applied", "params.top_p_applied": "Top-p setting is applied", "params.max_tokens_applied": "Output limit is applied",
+  "params.stop_applied": "Stop sequences are applied", "contract.needle_recalled": "Reads the whole context window", "contract.prompt_not_truncated": "Prompt is not cut short",
+  "contract.max_output_honored": "Writes up to the output limit",
+};
+const nice = (key) => NAMES[key] || key.replace(/[._]/g, " ");
+const span = (s) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 129600 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} d`);
+const ago = (ts) => (!ts ? "never" : Date.now() / 1000 - ts < 10 ? "just now" : span(Date.now() / 1000 - ts) + " ago");
+const until = (s) => (s <= 0 ? "any moment" : "in " + span(s));
+let monitors = [], current = null, shownJob = null, oneJob = null, methods = [], armed = null;
+
+$("token").value = sessionStorage.getItem("token") || "";
+$("token").onchange = () => { sessionStorage.setItem("token", $("token").value); init(); };
+
+async function api(method, path, body) {
+  const headers = { "Content-Type": "application/json" };
+  if ($("token").value) headers.Authorization = "Bearer " + $("token").value;
+  const r = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json();
+  if (!r.ok) throw new Error(r.status === 401 ? "This server needs a token. Enter it at the top right." : data.error || r.statusText);
+  return data;
+}
+
+document.querySelectorAll("[data-endpoint]").forEach((el) => el.append($("endpointFields").content.cloneNode(true)));
+function endpointFrom(prefix, required) {
+  const box = document.querySelector(`[data-endpoint="${prefix}"]`), f = (n) => box.querySelector(`[data-f="${n}"]`);
+  const url = f("url").value.trim(), model = f("model").value.trim();
+  if (!url && !required) return undefined;
+  if (!url || !model) throw new Error("Enter the endpoint URL and the model name.");
+  let extra = {};
+  if (f("extra").value.trim()) { try { extra = JSON.parse(f("extra").value); } catch { throw new Error("The extra fields are not valid JSON."); } }
+  if (f("noreason").checked) extra = { reasoning_effort: "none", ...extra };
+  return { base_url: url, model, api_key: f("key").value || undefined, extra_body: Object.keys(extra).length ? extra : undefined };
+}
+function pickedMethods(prefix) {
+  const boxes = [...document.querySelectorAll(`[data-methods="${prefix}"] input`)], on = boxes.filter((b) => b.checked).map((b) => b.value);
+  if (boxes.length && !on.length) throw new Error("Choose at least one test.");
+  return on.length === boxes.length ? undefined : on;
+}
+
+/* ---------- analytics, all derived from the check history ---------- */
+function incidentsOf(m) {  // an incident is an unbroken run of failed checks
+  const out = []; let cur = null;
+  for (const e of m.history) {
+    if (e.status === "fail") {
+      if (!cur) out.push((cur = { start: e.ts, job: e.job_id, failing: new Set(), checks: 0, open: true }));
+      e.failing.forEach((f) => cur.failing.add(f)); cur.end = e.ts; cur.checks++;
+    } else if (e.status === "pass" && cur) { cur.end = e.ts; cur.open = false; cur = null; }
+  }
+  return out;
+}
+function statsOf(m) {
+  const decided = m.history.filter((e) => e.status === "pass" || e.status === "fail"), inc = incidentsOf(m);
+  const breaks = {};
+  m.history.forEach((e) => e.failing.forEach((f) => (breaks[f] = (breaks[f] || 0) + 1)));
+  const worst = Object.entries(breaks).sort((a, b) => b[1] - a[1])[0];
+  let since = m.history.length ? m.history[m.history.length - 1].ts : null;  // start of the current unbroken state
+  for (let i = m.history.length - 1; i >= 0 && m.history[i].status === m.history[m.history.length - 1].status; i--) since = m.history[i].ts;
+  return { checks: m.history.length, healthy: decided.length ? decided.filter((e) => e.status === "pass").length / decided.length : NaN,
+    incidents: inc, longest: Math.max(0, ...inc.map((i) => (i.open ? Date.now() / 1000 : i.end) - i.start)), worst, since };
+}
+const figure = (value, label, cls) => `<div><dd${cls ? ` class="s-${cls}"` : ""}>${value}</dd><dt>${label}</dt></div>`;
+
+function renderOverview() {
+  const st = monitors.map(statsOf), states = monitors.map((m) => stateOf(m)[0]);
+  const bad = states.filter((s) => s === "bad").length, ok = states.filter((s) => s === "ok").length;
+  const checks = st.reduce((n, s) => n + s.checks, 0), inc = st.reduce((n, s) => n + s.incidents.length, 0);
+  const all = monitors.flatMap((m) => m.history.filter((e) => e.status === "pass" || e.status === "fail"));
+  const times = monitors.flatMap((m) => m.history.map((e) => e.ts)), t0 = Math.min(...times), t1 = Date.now() / 1000;
+  let lanes = "";
+  if (times.length > 1) {
+    const x = (t) => ((t - t0) / (t1 - t0)) * 100;
+    lanes = `<div class="lanes">` + monitors.map((m) => `<div class="name">${esc(m.name)}</div><div class="lane">` + m.history.map((e, i) => {
+      const end = m.history[i + 1]?.ts ?? t1;  // a check's result holds until the next check
+      return `<i class="${esc(e.status)}" style="left:${x(e.ts).toFixed(2)}%; width:${Math.max(0.3, x(end) - x(e.ts)).toFixed(2)}%" title="${esc(new Date(e.ts * 1000).toLocaleString())}: ${esc(e.status)}"></i>`; }).join("") + `</div>`).join("") +
+      `<div class="axis"><span>${esc(span(t1 - t0))} ago</span><span>now</span></div></div>`;
+  }
+  $("overview").innerHTML = `<dl class="figures">
+    ${figure(monitors.length, monitors.length === 1 ? "endpoint watched" : "endpoints watched")}
+    ${figure(ok, "healthy now", ok ? "ok" : "")}${figure(bad, "worse than baseline", bad ? "bad" : "")}
+    ${figure(pct(all.length ? all.filter((e) => e.status === "pass").length / all.length : NaN), "of checks matched the baseline")}
+    ${figure(inc, inc === 1 ? "incident" : "incidents")}${figure(checks, "checks run")}</dl>${lanes}`;
+}
+
+/* ---------- monitors ---------- */
+function stateOf(m) {
+  if (m.phase === "baselining") return ["learn", "Learning the baseline"];
+  if (m.phase === "needs_key") return ["warn", "Needs its API key"];
+  if (m.phase === "baseline_failed") return ["bad", "Could not learn the baseline"];
+  if (m.paused) return ["off", "Paused"];
+  if (m.status === "fail") return ["bad", "Got worse"];
+  if (m.status === "pass") return ["ok", "Healthy"];
+  if (m.status === "error") return ["warn", "Could not run the check"];
+  if (m.status === "inconclusive") return ["warn", "Not sure yet"];
+  return ["learn", m.running ? "Running the first check" : "Waiting for the first check"];
+}
+function strip(m, n, big) {
+  const h = m.history.slice(-n), pad = Array(Math.max(0, n - h.length)).fill("<i></i>").join("");
+  return `<div class="strip${big ? " big" : ""}">${pad}` + h.map((e) => big
+    ? `<button class="${esc(e.status)}" data-job="${esc(e.job_id)}" aria-current="${e.job_id === shownJob}" title="${esc(new Date(e.ts * 1000).toLocaleString())}: ${esc(e.status)}"></button>`
+    : `<i class="${esc(e.status)}"></i>`).join("") + `</div>`;
+}
+function whenLine(m) {
+  if (m.phase !== "ready") return "";
+  if (m.running) return "Checking now";
+  const next = m.paused ? "paused" : "next " + until((m.last_run || 0) + m.interval_minutes * 60 - Date.now() / 1000);
+  return m.last_run ? `Checked ${ago(m.last_run)}, ${next}` : `First check ${next.replace("next ", "")}`;
+}
+
+async function loadMonitors() {
+  try { monitors = (await api("GET", "/v1/monitors")).monitors; $("boardError").textContent = ""; }
+  catch (err) { $("boardError").textContent = err.message; return; }
+  $("welcome").hidden = monitors.length > 0;
+  $("board").hidden = monitors.length === 0;
+  if (!monitors.length) return;
+  if (!monitors.find((m) => m.id === current)) { current = monitors[0].id; shownJob = null; }
+  renderOverview();
+  $("monitorList").innerHTML = monitors.map((m) => {
+    const [cls, word] = stateOf(m), s = statsOf(m);
+    return `<li><button class="s-${cls}" data-monitor="${esc(m.id)}" aria-current="${m.id === current}">
+      <div class="row"><strong class="grow">${esc(m.name)}</strong><span><span class="dot"></span>${word}</span></div>
+      <div class="where">${esc(m.endpoint.model)} at ${esc(m.endpoint.base_url)}</div>
+      ${strip(m, 40)}<div class="soft small">${[whenLine(m), s.checks ? `${pct(s.healthy)} healthy` : ""].filter(Boolean).join(", ")}</div></button></li>`;
+  }).join("");
+  renderDetail();
+}
+$("monitorList").onclick = (e) => { const b = e.target.closest("[data-monitor]"); if (b) { current = b.dataset.monitor; shownJob = null; armed = null; loadMonitors(); } };
+
+function spark(values, cls) {
+  if (values.length < 2) return "";
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 118 + 1},${24 - (v ?? 0) * 22}`).join(" ");
+  return `<svg class="spark s-${cls}" viewBox="0 0 120 26" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+}
+
+let detailKey = "";
+async function renderDetail() {
+  const m = monitors.find((x) => x.id === current);
+  if (!m) return;
+  const [cls, word] = stateOf(m), last = m.history[m.history.length - 1], s = statsOf(m);
+  const job = shownJob || last?.job_id || null;
+  const key = JSON.stringify([m.id, m.phase, m.paused, m.running, m.status, m.history.length, job, armed, m.problem]);
+  if (key === detailKey && m.phase !== "baselining") return;  // nothing changed: leave open panels alone
+  detailKey = key;
+
+  let summary = "";
+  if (m.phase === "baselining") {
+    let progress = "starting";
+    try { progress = (await api("GET", "/v1/jobs/" + m.baseline_job)).progress || progress; } catch {}
+    summary = `<p>Sending test prompts to learn how this model behaves today (${esc(progress)}). Checks start when this finishes.</p>`;
+  } else if (m.phase === "needs_key" || m.phase === "baseline_failed") {
+    summary = `<p class="error">${esc(m.problem)}</p>` + (m.phase === "needs_key"
+      ? `<form class="row" id="keyForm"><input class="grow" id="newKey" type="password" placeholder="API key" autocomplete="off" aria-label="API key"><button class="btn primary">Save key</button></form>` : "");
+  } else if (last) {
+    const names = last.failing.map(nice), held = s.since ? ` for ${span(Date.now() / 1000 - s.since)}` : "";
+    summary = last.status === "fail" ? `<p><strong>${names.length} thing${names.length === 1 ? "" : "s"} got worse than the baseline${held}:</strong> ${esc(names.join(", "))}.</p>`
+      : last.status === "pass" ? `<p>Every test has matched the baseline${held}.</p>`
+      : last.status === "error" ? `<p class="error">The last check could not run${last.error ? ": " + esc(last.error) : "."}</p>`
+      : `<p>The last check was too close to call. The next ones will settle it.</p>`;
+  } else summary = `<p class="soft">The baseline is ready. ${esc(whenLine(m))}.</p>`;
+
+  const ready = m.phase === "ready", busy = m.running || m.phase === "baselining";
+  const actions = `<p class="row">
+    <button class="btn" data-act="run" ${ready && !busy ? "" : "disabled"}>${m.running ? "Checking" : "Check now"}</button>
+    <button class="btn" data-act="${m.paused ? "resume" : "pause"}" ${ready ? "" : "disabled"}>${m.paused ? "Resume" : "Pause"}</button>
+    <button class="btn" data-act="rebaseline" ${busy || m.phase === "needs_key" ? "disabled" : ""}>${armed === "rebaseline" ? "Really replace the baseline?" : "Learn a new baseline"}</button>
+    <button class="btn danger" data-act="delete">${armed === "delete" ? "Really stop watching?" : "Stop watching"}</button></p>`;
+
+  let body = "";
+  if (m.history.length) {
+    const keys = Object.keys(last.rates), shown = m.history.slice(-40);
+    body = `<h3>How it has been doing</h3><dl class="figures">
+        ${figure(pct(s.healthy), "of checks matched the baseline", s.healthy < 0.999 ? "bad" : "ok")}
+        ${figure(s.incidents.length, s.incidents.length === 1 ? "incident" : "incidents")}
+        ${figure(s.longest ? span(s.longest) : "–", "longest incident")}
+        ${figure(s.checks, "checks run")}</dl>
+      ${s.worst ? `<p class="soft small">Breaks most often: ${esc(nice(s.worst[0]))}, in ${s.worst[1]} of ${s.checks} checks.</p>` : ""}
+      <h3>Every check, oldest to newest</h3><div class="soft small">Click a bar to open that check's report.</div>${strip(m, 60, true)}`;
+    if (s.incidents.length) body += `<h3>Incidents</h3><ul class="incidents">` + s.incidents.slice().reverse().slice(0, 6).map((i) =>
+      `<li><strong class="s-${i.open ? "bad" : "off"}">${i.open ? "Ongoing" : "Resolved"}</strong>, started ${esc(ago(i.start))}, ${i.open ? "so far " : "lasted "}${esc(span((i.open ? Date.now() / 1000 : i.end) - i.start))} over ${i.checks} check${i.checks === 1 ? "" : "s"}.
+        <button data-job="${esc(i.job)}">Open the first failing check</button><div class="soft small">${esc([...i.failing].map(nice).join(", "))}</div></li>`).join("") + `</ul>`;
+    body += `<h3>Each test over the last ${shown.length} check${shown.length === 1 ? "" : "s"}</h3>
+      <table><tr><th>Test</th><th>Pass rate over time</th><th class="num">Latest</th><th class="num">Lowest</th></tr>${keys.map((k) => {
+        const vals = shown.map((e) => e.rates[k]).filter((v) => v != null), bad = last.failing.includes(k);
+        return `<tr><td>${esc(nice(k))}</td><td>${spark(shown.map((e) => e.rates[k]), bad ? "bad" : "ok")}</td>
+          <td class="num s-${bad ? "bad" : "ok"}"><strong>${pct(last.rates[k])}</strong></td><td class="num">${pct(Math.min(...vals))}</td></tr>`; }).join("")}</table>`;
+  }
+  const alert = m.webhook_url ? (m.last_alert ? `Last alert ${ago(m.last_alert.ts)}: ${esc(m.last_alert.event)}${m.last_alert.error ? " (could not be delivered: " + esc(m.last_alert.error) + ")" : ""}.` : "Alerts go to the webhook when this changes.")
+    : "No alert webhook is set, so changes only show here.";
+  $("monitorDetail").innerHTML = `<div class="row"><div class="grow"><h2>${esc(m.name)}</h2>
+      <div class="soft small">${esc(m.endpoint.model)} at ${esc(m.endpoint.base_url)}</div></div>
+      <strong class="s-${cls}" style="font-size: 1.25rem"><span class="dot"></span>${word}</strong></div>
+    ${summary}${actions}<p class="soft small">${alert}</p>${body}<div id="monitorReport"></div>`;
+  if (job) {
+    try { const j = await api("GET", "/v1/jobs/" + job);
+      $("monitorReport").innerHTML = `<h3>Full report for the check ${esc(ago(j.created))}</h3>` + reportHtml(j); } catch {}
+  }
+}
+$("monitorDetail").addEventListener("click", async (e) => {
+  const bar = e.target.closest("[data-job]"), act = e.target.closest("[data-act]");
+  if (bar) { shownJob = bar.dataset.job; await renderDetail(); $("monitorReport").scrollIntoView({ block: "nearest" }); return; }
+  if (!act) return;
+  const a = act.dataset.act;
+  if ((a === "delete" || a === "rebaseline") && armed !== a) { armed = a; return renderDetail(); }  // second click confirms
+  armed = null;
+  try { a === "delete" ? await api("DELETE", "/v1/monitors/" + current) : await api("POST", `/v1/monitors/${current}/${a}`, {}); }
+  catch (err) { $("boardError").textContent = err.message; }
+  shownJob = null; loadMonitors();
+});
+$("monitorDetail").addEventListener("submit", async (e) => {
+  if (e.target.id !== "keyForm") return;
+  e.preventDefault();
+  try { await api("POST", `/v1/monitors/${current}/key`, { api_key: $("newKey").value }); } catch (err) { $("boardError").textContent = err.message; }
+  loadMonitors();
+});
+
+document.addEventListener("click", (e) => {
+  const open = e.target.closest("[data-open]"), close = e.target.closest("[data-close]");
+  if (open) $(open.dataset.open).showModal();
+  if (close) close.closest("dialog").close();
+});
+$("addForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("a_error").textContent = "";
+  try {
+    const m = await api("POST", "/v1/monitors", { endpoint: endpointFrom("a", true), name: $("a_name").value.trim() || undefined,
+      interval_minutes: Number($("a_every").value), baseline_runs: Number($("a_runs").value), webhook_url: $("a_hook").value.trim() || undefined, checks: pickedMethods("a") });
+    current = m.id; shownJob = null; $("add").close(); loadMonitors();
+  } catch (err) { $("a_error").textContent = err.message; }
+};
+
+/* ---------- reports ---------- */
+const VERDICT = { ok: ["ok", "Same as baseline"], degraded: ["bad", "Worse"], inconclusive: ["warn", "Not sure yet"], info: ["ok", ""], below_floor: ["bad", "Too low"] };
+function reportHtml(job) {
+  if (job.status === "running") return `<p class="s-learn">Working: ${esc(job.progress || "starting")}</p>`;
+  if (job.status === "error") return `<p class="error">This could not run: ${esc(job.error)}</p>`;
+  const r = job.report, compared = r.mode === "check" || r.mode === "compare", ref = r.mode === "compare" ? "trusted endpoint" : "baseline";
+  let html = "";
+  if (r.gates.length) html += `<h3>Does the endpoint do what it is told?</h3><table>` + r.gates.map((g) => {
+    const st = g.passed ? ["ok", "Yes"] : g.failed_at_baseline ? ["warn", `No, same on the ${ref}`] : ["bad", "No"];
+    return `<tr><td>${esc(nice(g.check + "." + g.name))}</td><td class="s-${st[0]}"><strong>${st[1]}</strong></td><td class="detail small">${esc(g.detail)}</td></tr>`; }).join("") + `</table>`;
+  if (r.metrics.length) html += `<h3>${compared ? `How often each test passes, against the ${ref}` : "How often each test passes"}</h3><table>
+    <tr><th>Test</th><th class="num">Now</th>${compared ? `<th class="num">${ref === "baseline" ? "Baseline" : "Trusted"}</th>` : ""}<th>${compared ? "Verdict" : ""}</th></tr>` +
+    r.metrics.map((m) => { const [cls, word] = VERDICT[m.status];
+      const tick = m.expected_rate != null ? `<b style="left: calc(${(m.expected_rate * 100).toFixed(1)}% - 1px)"></b>` : "";
+      const fails = m.failures.length ? `<details><summary class="small">Show ${m.failures.length} failing example${m.failures.length > 1 ? "s" : ""}</summary><ul>` +
+        m.failures.map((f) => `<li>${esc(f.item)}${f.detail ? ": " + esc(f.detail) : ""}</li>`).join("") + `</ul></details>` : "";
+      return `<tr><td>${esc(nice(m.check + "." + m.metric))}<div class="gauge s-${cls}"><i style="width:${((m.rate || 0) * 100).toFixed(1)}%"></i>${tick}</div>${fails}</td>
+        <td class="num">${pct(m.rate)}</td>${compared ? `<td class="num">${pct(m.expected_rate)}</td>` : ""}<td class="s-${cls}"><strong>${word}</strong></td></tr>`; }).join("") + `</table>`;
+  const lists = [["Stopped working since the baseline", r.regressions], ["Could not run on this endpoint", Object.entries(r.skipped).map(([k, v]) => `${k}: ${v}`)], ["Notes", r.notes], ["Errors", r.errors]];
+  for (const [title, items] of lists)
+    if (items.length) html += `<h3>${title}</h3><ul>${[...new Set(items)].map((n) => `<li class="small" style="overflow-wrap: anywhere">${esc(n)}</li>`).join("")}</ul>`;
+  return html + `<p class="soft small" style="margin-top: 1.2rem; overflow-wrap: anywhere">${r.requests} requests, ${Math.round(r.seconds)} seconds.${r.evidence ? " Every prompt and reply is saved in " + esc(r.evidence) : ""}</p>`;
+}
+
+/* ---------- one-off ---------- */
+const KIND = { baselines: "Saved a baseline", checks: "Checked against a baseline", compare: "Compared two endpoints", runs: "Checked once" };
+const HEAD = { pass: ["ok", "No problems found"], fail: ["bad", "Problems found"], inconclusive: ["warn", "Not sure yet"], error: ["warn", "Could not finish"] };
+function oneFields() {
+  const mode = $("o_mode").value;
+  document.querySelectorAll("#oneForm [data-for]").forEach((el) => (el.hidden = !el.dataset.for.split(" ").includes(mode)));
+  $("o_go").textContent = { runs: "Run the check", compare: "Compare them", checks: "Check for changes", baselines: "Save the baseline" }[mode];
+}
+$("o_mode").onchange = oneFields;
+$("oneForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("o_error").textContent = "";
+  const mode = $("o_mode").value;
+  try {
+    const endpoint = endpointFrom("o", mode !== "checks"), body = { endpoint, checks: pickedMethods("o") };
+    if (mode === "baselines") Object.assign(body, { id: $("o_name").value.trim() || undefined, runs: Number($("o_runs").value) });
+    if (mode === "checks") body.baseline_id = $("o_baseline").value;
+    if (mode === "compare") { if (!$("o_ref_url").value.trim()) throw new Error("Enter the trusted endpoint URL.");
+      Object.assign(body, { runs: Number($("o_runs").value), reference: { ...endpoint, base_url: $("o_ref_url").value.trim(),
+        model: $("o_ref_model").value.trim() || endpoint.model, api_key: $("o_ref_key").value || endpoint.api_key } }); }
+    oneJob = (await api("POST", "/v1/" + mode, body)).job_id;
+    showOne();
+  } catch (err) { $("o_error").textContent = err.message; }
+};
+async function loadOne() {
+  try {
+    const [{ jobs }, { baselines }] = await Promise.all([api("GET", "/v1/jobs"), api("GET", "/v1/baselines")]);
+    const mine = jobs.filter((j) => !monitors.some((m) => m.baseline_job === j.job_id || m.history.some((h) => h.job_id === j.job_id)));
+    $("jobs").innerHTML = mine.length ? mine.slice(0, 15).map((j) => { const st = j.status === "done" ? HEAD[j.result] : j.status === "running" ? ["learn", "Running"] : HEAD.error;
+      return `<li><button data-job="${esc(j.job_id)}" aria-current="${j.job_id === oneJob}"><span>${KIND[j.type] || esc(j.type)}</span>
+        <strong class="s-${st[0]}">${j.type === "baselines" && j.status === "done" ? "Saved" : st[1]}</strong><small>${esc(ago(j.created))}${j.baseline_id ? ", " + esc(j.baseline_id) : ""}</small></button></li>`; }).join("")
+      : `<li class="soft small">Nothing yet.</li>`;
+    const keep = $("o_baseline").value;
+    $("o_baseline").innerHTML = baselines.map((b) => `<option value="${esc(b.id)}">${esc(b.id)} (${esc(b.model)})</option>`).join("") || `<option value="">No saved baselines yet</option>`;
+    if (keep) $("o_baseline").value = keep;
+  } catch (err) { $("jobs").innerHTML = `<li class="error">${esc(err.message)}</li>`; }
+}
+$("jobs").onclick = (e) => { const b = e.target.closest("[data-job]"); if (b) { oneJob = b.dataset.job; showOne(); } };
+let oneTimer;
+async function showOne() {
+  clearTimeout(oneTimer);
+  if (!oneJob) return;
+  try {
+    const j = await api("GET", "/v1/jobs/" + oneJob), r = j.report;
+    const head = j.status !== "done" ? "" : r.mode === "baseline" ? `<strong class="s-ok" style="font-size: 1.25rem">Baseline saved</strong>`
+      : `<strong class="s-${HEAD[r.status][0]}" style="font-size: 1.25rem"><span class="dot"></span>${HEAD[r.status][1]}</strong>`;
+    $("oneReport").innerHTML = `<div class="row"><div class="grow"><h2>${KIND[j.type]}</h2>${r ? `<div class="soft small">${esc(r.model)} at ${esc(r.base_url)}</div>` : ""}</div>${head}</div>` + reportHtml(j);
+    if (j.status === "running") oneTimer = setTimeout(showOne, 1000);
+  } catch (err) { $("oneReport").innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+  loadOne();
+}
+
+/* ---------- shell ---------- */
+document.querySelector("nav").onclick = (e) => {
+  const b = e.target.closest("[data-view]"); if (!b) return;
+  document.querySelectorAll("nav button").forEach((x) => x.setAttribute("aria-current", x === b ? "page" : "false"));
+  $("view-monitors").hidden = b.dataset.view !== "monitors"; $("view-oneoff").hidden = b.dataset.view !== "oneoff";
+  if (b.dataset.view === "oneoff") loadOne();
+};
+async function init() {
+  try { methods = (await api("GET", "/v1/methods")).methods; } catch { methods = []; }
+  document.querySelectorAll("[data-methods]").forEach((el) => (el.innerHTML = methods.map((m) =>
+    `<label class="tick"><input type="checkbox" value="${esc(m.name)}" checked><span>${esc(m.title)}</span><small>${esc(m.description)}</small></label>`).join("")));
+  oneFields();
+  loadMonitors();
+}
+init();
+setInterval(() => { if (!$("view-monitors").hidden && !$("add").open) loadMonitors(); }, 3000);
+</script>
+</body>
+</html>

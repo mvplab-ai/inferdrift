@@ -1,0 +1,32 @@
+# Check an in-cluster vLLM or SGLang service every hour.
+# The job fails (and so shows up in your alerting) when the endpoint got worse.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: inferdrift-check
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: inferdrift
+              image: ghcr.io/mvplab-ai/inferdrift:latest   # build from the Dockerfile in this repo
+              args: ["check", "--baseline", "/baseline/inferdrift-baseline.json",
+                     "--base-url", "http://vllm.default.svc:8000/v1", "--evidence-dir", "/evidence"]
+              env:
+                - name: INFERDRIFT_API_KEY
+                  valueFrom:
+                    secretKeyRef: { name: vllm-api-key, key: token, optional: true }
+              volumeMounts:
+                - { name: baseline, mountPath: /baseline }
+                - { name: evidence, mountPath: /evidence }
+          volumes:
+            - name: baseline
+              configMap: { name: inferdrift-baseline }
+            - name: evidence
+              emptyDir: {}

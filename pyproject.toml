@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "inferdrift"
+version = "0.1.0"
+description = "Canary checks for LLM endpoints: detect quantization damage, silent model swaps, broken tool calling and drift."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+keywords = ["llm", "inference", "monitoring", "quantization", "vllm", "canary"]
+classifiers = [
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: System :: Monitoring",
+]
+dependencies = ["httpx>=0.27", "jsonschema>=4.20"]
+
+[project.urls]
+Homepage = "https://github.com/mvplab-ai/inferdrift"
+Issues = "https://github.com/mvplab-ai/inferdrift/issues"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+inferdrift = "inferdrift.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/inferdrift"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

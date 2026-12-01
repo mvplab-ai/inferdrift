@@ -63,6 +63,7 @@ background. The request returns immediately with status 202 and a `job_id`.
 | `POST /v1/runs` | `endpoint`, `checks`, `options` | Do one run with no reference |
 | `GET /v1/jobs/{job_id}` | None | Get the status and the report of one job |
 | `GET /v1/jobs` | None | Get the 50 most recent jobs, without their reports |
+| `POST /v1/jobs/{job_id}/investigate` | None | Start an investigation of a completed job. Refer to section 12.2. |
 
 ### The job object
 
@@ -75,6 +76,7 @@ background. The request returns immediately with status 202 and a `job_id`.
 | `result` | `pass`, `fail`, `inconclusive` or `error`, when the status is `done` |
 | `report` | The report object, when the status is `done` |
 | `error` | The cause, when the status is `error` |
+| `investigation` | `status`, `output` and `error` of the investigation, if one was started |
 | `created`, `finished` | Times in seconds since 1970 |
 
 ### The report object
@@ -89,6 +91,7 @@ background. The request returns immediately with status 202 and a `job_id`.
 | `regressions` | Methods that operated at the baseline and that the endpoint now rejects |
 | `skipped` | Methods that could not operate, with the cause |
 | `notes`, `errors` | Lists of text |
+| `diagnosis` | The list of probable causes. Refer to section 12.1. |
 | `rounds`, `requests`, `seconds` | The quantity of work |
 | `evidence` | The path of the evidence file |
 
@@ -169,6 +172,7 @@ for the behavior of a monitor.
 | Route | Function |
 |---|---|
 | `GET /v1/methods` | Get the list of methods with `name`, `title`, `description` and `needs_baseline` |
+| `GET /v1/config` | Get the optional functions of this server: `investigate` and `version` |
 | `GET /healthz` | Get `{"status": "ok", "version": "..."}` |
 | `GET /` | Get the web interface |
 

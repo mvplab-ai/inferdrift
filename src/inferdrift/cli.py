@@ -90,6 +90,8 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--port", type=int, default=8400)
     s.add_argument("--data-dir", default=".inferdrift", help="where baselines, job reports and evidence are stored")
     s.add_argument("--token-env", default="INFERDRIFT_SERVER_TOKEN", help="environment variable with the bearer token clients must send")
+    s.add_argument("--investigate-cmd", default=os.environ.get("INFERDRIFT_INVESTIGATE_CMD"),
+                   help="shell command that receives a failed report as JSON on stdin and prints a write-up (default: $INFERDRIFT_INVESTIGATE_CMD)")
 
     for q in (c, m):
         _tuning_args(q)
@@ -121,6 +123,8 @@ def _parser() -> argparse.ArgumentParser:
         ms.add_parser(name, help=text).add_argument("id")
 
     sub.add_parser("methods", help="list the checks that --checks can select")
+    dg = sub.add_parser("diagnose", help="print the likely causes for a saved report (report.json)")
+    dg.add_argument("report")
 
     f = sub.add_parser("fake", help="serve a fake endpoint for trying inferdrift without a model")
     f.add_argument("--fault", default="healthy")
@@ -223,6 +227,18 @@ def main() -> None:
         from .monitor_cli import run
 
         sys.exit(run(args))
+    if args.command == "diagnose":
+        from .diagnose import diagnose
+
+        causes = diagnose(json.loads(Path(args.report).read_text()))
+        for i, c in enumerate(causes, 1):
+            print(f"{i}. {c['cause']} ({c['confidence']})")
+            for e in c["evidence"]:
+                print(f"     {e}")
+            print(f"     Next: {c['next']}\n")
+        if not causes:
+            print("Nothing in this report needs explaining.")
+        sys.exit(0)
     if args.command == "methods":
         for m in api.methods():
             print(f"{m['name']:<12} {m['title']}\n{'':<12} {m['description']}\n")
@@ -233,7 +249,7 @@ def main() -> None:
         token = os.environ.get(args.token_env)
         if not token and args.host not in ("127.0.0.1", "localhost", "::1"):
             sys.exit(f"refusing to listen on {args.host} without a token: set {args.token_env}")
-        httpd = Service(args.data_dir, token).make_server(args.host, args.port)
+        httpd = Service(args.data_dir, token, args.investigate_cmd).make_server(args.host, args.port)
         print(f"inferdrift UI and API at http://{args.host}:{args.port} ({'token required' if token else 'no token, localhost only'}). Ctrl-C to stop.")
         try:
             httpd.serve_forever()

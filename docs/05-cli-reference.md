@@ -1,6 +1,6 @@
 # 5. Command line reference
 
-The command is `inferdrift`. It has nine subcommands.
+The command is `inferdrift`. It has ten subcommands.
 
 | Subcommand | Function |
 |---|---|
@@ -12,6 +12,7 @@ The command is `inferdrift`. It has nine subcommands.
 | `serve` | Start the web interface and the HTTP API |
 | `monitor` | Control the monitors of a server that is in operation |
 | `methods` | Show the list of methods |
+| `diagnose` | Show the probable causes for a stored report |
 | `fake` | Start a simulated endpoint |
 
 ## 5.1 Options for the endpoint
@@ -148,6 +149,7 @@ inferdrift serve [--host HOST] [--port PORT] [--data-dir DIR]
 | `--port PORT` | 8400 | The port |
 | `--data-dir DIR` | `.inferdrift` | The directory for baselines, reports, monitors and evidence |
 | `--token-env NAME` | `INFERDRIFT_SERVER_TOKEN` | The environment variable that contains the access token |
+| `--investigate-cmd COMMAND` | The variable `INFERDRIFT_INVESTIGATE_CMD` | The command for investigations. Refer to section 12.2. |
 
 If `--host` is not a local address and no token is set, the command stops
 with an error.
@@ -192,7 +194,9 @@ Options for `add`:
 In the history, `.` is a check that passed and `X` is a check that failed. On
 a terminal the marks are colored blocks.
 
-## 5.11 `methods` and `fake`
+## 5.11 `methods`, `diagnose` and `fake`
+
+`inferdrift diagnose FILE` reads a report in JSON form and shows the diagnosis. Refer to section 12.1.
 
 `inferdrift methods` shows the name, the title and the description of each method.
 
@@ -207,4 +211,5 @@ The default port is 8399. The model name is `fake-model`. Refer to section
 | `INFERDRIFT_API_KEY` | The API key of the endpoint |
 | `INFERDRIFT_SERVER_TOKEN` | The access token of the server |
 | `INFERDRIFT_SERVER` | The server address for `inferdrift monitor` |
+| `INFERDRIFT_INVESTIGATE_CMD` | The command for investigations |
 | `NO_COLOR` | When set, `inferdrift monitor` does not use color |

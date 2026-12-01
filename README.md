@@ -96,6 +96,30 @@ duration and the tests that broke, and every test's pass rate over time.
 Without a server, `inferdrift watch --baseline FILE --every 60 --webhook URL`
 runs the same loop in the foreground from a saved baseline.
 
+## Why did it fail?
+
+Every failed check comes with a rule-based diagnosis, with no model involved:
+
+```
+Likely cause
+  1. The same model is being served with different weights or precision (quantization, a different build, or a fine-tune) (likely)
+       logprob.shift: 0.0% now, 100.0% at the baseline
+       fingerprint.text: 76.6% now, 100.0% at the baseline
+       logprob.top_token: 93.8% now, 100.0% at the baseline: the most likely token is mostly unchanged, so the model is the same family
+       Task scores are unchanged, so a quality benchmark alone would not show this. That is typical of mild quantization (for example 8-bit).
+       Next: Ask the provider which quantization is served. Compare against a full-precision endpoint with `inferdrift compare`.
+```
+
+That is the real output for the 8-bit model above. The rules separate a different model, the same model at another precision, a broken tool-call layer, ignored parameters and a truncated context.
+
+For a written investigation, give the server a command. The dashboard then shows an **Investigate this** button on failed reports, which hands the report and its evidence to that command:
+
+```bash
+inferdrift serve --investigate-cmd "sh examples/investigate-with-claude.sh"
+```
+
+The command is set by whoever runs the server, never by a request. See [docs/12-diagnosis-and-investigation.md](docs/12-diagnosis-and-investigation.md), including the security notes.
+
 ## Methods
 
 Pick any subset with `--checks tools,logprob` (CLI), `"checks": [...]` (API) or

@@ -88,6 +88,10 @@ td.detail { color: var(--soft); overflow-wrap: anywhere; }
 .gauge b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
 svg.spark { width: 120px; height: 26px; display: block; }
 td details li { color: var(--soft); font-size: .87rem; overflow-wrap: anywhere; }
+.cause { border-left: 4px solid var(--bad); padding: .1rem 0 .1rem 1rem; margin: .9rem 0; }
+.cause.possible { border-left-color: var(--warn); }
+.cause ul { margin: .3rem 0; padding-left: 1.1rem; } .cause li { color: var(--soft); font-size: .87rem; overflow-wrap: anywhere; }
+.writeup { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--fog); border: 1px solid var(--line); border-radius: 4px; padding: 1rem; font-size: .9rem; max-height: 32rem; overflow: auto; }
 .incidents { list-style: none; margin: 0; padding: 0; }
 .incidents li { border-top: 1px solid var(--line); padding: .5rem 0; }
 .incidents button { background: none; border: 0; padding: 0; color: var(--act); text-decoration: underline; }
@@ -223,7 +227,7 @@ const nice = (key) => NAMES[key] || key.replace(/[._]/g, " ");
 const span = (s) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 129600 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} d`);
 const ago = (ts) => (!ts ? "never" : Date.now() / 1000 - ts < 10 ? "just now" : span(Date.now() / 1000 - ts) + " ago");
 const until = (s) => (s <= 0 ? "any moment" : "in " + span(s));
-let monitors = [], current = null, shownJob = null, oneJob = null, methods = [], armed = null;
+let monitors = [], current = null, shownJob = null, oneJob = null, methods = [], armed = null, features = { investigate: false };
 
 $("token").value = sessionStorage.getItem("token") || "";
 $("token").onchange = () => { sessionStorage.setItem("token", $("token").value); init(); };
@@ -368,7 +372,7 @@ async function renderDetail() {
       ? `<form class="row" id="keyForm"><input class="grow" id="newKey" type="password" placeholder="API key" autocomplete="off" aria-label="API key"><button class="btn primary">Save key</button></form>` : "");
   } else if (last) {
     const names = last.failing.map(nice), held = s.since ? ` for ${span(Date.now() / 1000 - s.since)}` : "";
-    summary = last.status === "fail" ? `<p><strong>${names.length} thing${names.length === 1 ? "" : "s"} got worse than the baseline${held}:</strong> ${esc(names.join(", "))}.</p>`
+    summary = last.status === "fail" ? `<p><strong>${names.length} thing${names.length === 1 ? "" : "s"} got worse than the baseline${held}:</strong> ${esc(names.join(", "))}.</p>${last.cause ? `<p><strong>Likely cause:</strong> ${esc(last.cause)}.</p>` : ""}`
       : last.status === "pass" ? `<p>Every test has matched the baseline${held}.</p>`
       : last.status === "error" ? `<p class="error">The last check could not run${last.error ? ": " + esc(last.error) : "."}</p>`
       : `<p>The last check was too close to call. The next ones will settle it.</p>`;
@@ -451,6 +455,11 @@ function reportHtml(job) {
   if (job.status === "error") return `<p class="error">This could not run: ${esc(job.error)}</p>`;
   const r = job.report, compared = r.mode === "check" || r.mode === "compare", ref = r.mode === "compare" ? "trusted endpoint" : "baseline";
   let html = "";
+  const causes = r.diagnosis || [];
+  if (causes.length) html += `<h3>Likely cause</h3>` + causes.map((c) =>
+    `<div class="cause ${esc(c.confidence)}"><strong>${esc(c.cause)}</strong> <span class="soft small">(${esc(c.confidence)})</span>
+      <ul>${c.evidence.map((e) => `<li>${esc(e)}</li>`).join("")}</ul><div class="small"><strong>Next:</strong> ${esc(c.next)}</div></div>`).join("");
+  if (causes.length || r.status === "fail") html += investigationHtml(job);
   if (r.gates.length) html += `<h3>Does the endpoint do what it is told?</h3><table>` + r.gates.map((g) => {
     const st = g.passed ? ["ok", "Yes"] : g.failed_at_baseline ? ["warn", `No, same on the ${ref}`] : ["bad", "No"];
     return `<tr><td>${esc(nice(g.check + "." + g.name))}</td><td class="s-${st[0]}"><strong>${st[1]}</strong></td><td class="detail small">${esc(g.detail)}</td></tr>`; }).join("") + `</table>`;
@@ -466,6 +475,33 @@ function reportHtml(job) {
   for (const [title, items] of lists)
     if (items.length) html += `<h3>${title}</h3><ul>${[...new Set(items)].map((n) => `<li class="small" style="overflow-wrap: anywhere">${esc(n)}</li>`).join("")}</ul>`;
   return html + `<p class="soft small" style="margin-top: 1.2rem; overflow-wrap: anywhere">${r.requests} requests, ${Math.round(r.seconds)} seconds.${r.evidence ? " Every prompt and reply is saved in " + esc(r.evidence) : ""}</p>`;
+}
+
+function investigationHtml(job) {
+  const inv = job.investigation;
+  if (!features.investigate) return `<p class="soft small">For a written investigation of a failed check, start the server with an investigator command (see the docs: Diagnosis and investigation).</p>`;
+  if (!inv) return `<p><button class="btn" data-investigate="${esc(job.job_id)}">Investigate this</button> <span class="soft small">Hands this report to the investigator configured on the server.</span></p>`;
+  if (inv.status === "running") return `<p class="s-learn">Investigating. This can take a few minutes.</p>`;
+  const head = inv.status === "error" ? `<p class="error">${esc(inv.error)}</p>` : "";
+  return `<h3>Investigation</h3><p class="soft small">Written by the server's investigator command. It is not checked by inferdrift.</p>${head}${inv.output ? `<div class="writeup">${esc(inv.output)}</div>` : ""}
+    <p><button class="btn" data-investigate="${esc(job.job_id)}">Investigate again</button></p>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-investigate]");
+  if (!b) return;
+  b.disabled = true;
+  try { await api("POST", `/v1/jobs/${b.dataset.investigate}/investigate`, {}); } catch (err) { $("boardError").textContent = err.message; }
+  watchInvestigation(b.dataset.investigate);
+});
+async function watchInvestigation(id) {
+  const redraw = () => { if (!$("view-monitors").hidden) { detailKey = ""; renderDetail(); } else showOne(); };
+  for (let i = 0; i < 600; i++) {
+    redraw();
+    const j = await api("GET", "/v1/jobs/" + id).catch(() => null);
+    if (!j || (j.investigation && j.investigation.status !== "running")) break;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  redraw();
 }
 
 /* ---------- one-off ---------- */
@@ -529,6 +565,7 @@ document.querySelector("nav").onclick = (e) => {
 };
 async function init() {
   try { methods = (await api("GET", "/v1/methods")).methods; } catch { methods = []; }
+  try { features = await api("GET", "/v1/config"); } catch { features = { investigate: false }; }
   document.querySelectorAll("[data-methods]").forEach((el) => (el.innerHTML = methods.map((m) =>
     `<label class="tick"><input type="checkbox" value="${esc(m.name)}" checked><span>${esc(m.title)}</span><small>${esc(m.description)}</small></label>`).join("")));
   oneFields();

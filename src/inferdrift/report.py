@@ -32,6 +32,14 @@ def render(report: Report, verbose: bool = False) -> str:
                 for f in m.failures[: None if verbose else 3]:
                     lines.append(f"      {f['item']}: {f['detail']}")
         lines.append("")
+    causes = report.to_dict()["diagnosis"]
+    if causes:
+        lines.append("Likely cause")
+        for i, c in enumerate(causes, 1):
+            lines.append(f"  {i}. {c['cause']} ({c['confidence']})")
+            lines += [f"       {e}" for e in c["evidence"][:4]]
+            lines.append(f"       Next: {c['next']}")
+        lines.append("")
     for title, entries in (
         ("Regressions", report.regressions),
         ("Skipped", [f"{k}: {v}" for k, v in report.skipped.items()]),

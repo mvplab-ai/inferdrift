@@ -74,6 +74,9 @@ class Report:
         d["status"] = self.status
         for m, row in zip(d["metrics"], self.metrics):
             m["rate"] = row.rate if row.trials else None
+        from .diagnose import diagnose
+
+        d["diagnosis"] = diagnose(d) if self.mode != "baseline" else []
         return d
 
 

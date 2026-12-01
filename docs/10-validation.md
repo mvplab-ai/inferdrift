@@ -5,7 +5,7 @@ records the tests that were not done.
 
 ## 10.1 Automatic tests
 
-The repository contains 19 automatic tests. They use the simulated endpoint.
+The repository contains 30 automatic tests. They use the simulated endpoint.
 They pass on Python 3.10 and Python 3.12.
 
 | Test subject | Result |
@@ -22,6 +22,8 @@ They pass on Python 3.10 and Python 3.12.
 | The API key is not in any file that inferdrift writes | Passed |
 | A monitor sends one `degraded` alert and one `recovered` alert | Passed |
 | The numbers in the documents agree with the recorded output | Passed |
+| The diagnosis names the correct cause first for each simulated fault, and gives no cause for an endpoint with no fault | Passed |
+| The investigator command receives the report, cannot be set by a request, and a failure of the command is reported | Passed |
 
 The simulated faults are not real quantization. They show that the code
 operates. Section 10.2 gives the results with real models.

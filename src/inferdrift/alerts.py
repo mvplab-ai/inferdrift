@@ -23,10 +23,11 @@ def failing(report: dict[str, Any]) -> list[str]:
     return bad + [r.split(":")[0] for r in report.get("regressions", [])]
 
 
-def message(event: str, name: str, model: str, base_url: str, bad: list[str]) -> str:
+def message(event: str, name: str, model: str, base_url: str, bad: list[str], cause: str | None = None) -> str:
     if event == "recovered":
         return f"inferdrift: {name} is back to its baseline ({model} at {base_url})."
-    return f"inferdrift: {name} got worse ({model} at {base_url}). Failing: {', '.join(bad) or 'see report'}."
+    likely = f" Likely cause: {cause}." if cause else ""
+    return f"inferdrift: {name} got worse ({model} at {base_url}).{likely} Failing: {', '.join(bad) or 'see report'}."
 
 
 def send(url: str, text: str, **fields: Any) -> str | None:
